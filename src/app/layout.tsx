@@ -4,6 +4,7 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ToastProvider } from "@/components/ui/Toast";
+import { MotionConfig } from "framer-motion";
 
 export const metadata: Metadata = {
   title: "FarmPath - Smart Agriculture & Farm-to-Market Platform",
@@ -21,7 +22,9 @@ export default function RootLayout({
         <ThemeProvider>
           <LanguageProvider>
             <AuthProvider>
-              <ToastProvider>{children}</ToastProvider>
+              <MotionConfig reducedMotion="user">
+                <ToastProvider>{children}</ToastProvider>
+              </MotionConfig>
             </AuthProvider>
           </LanguageProvider>
         </ThemeProvider>

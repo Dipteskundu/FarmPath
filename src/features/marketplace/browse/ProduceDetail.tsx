@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Icon } from "@/components/icons";
+import { Icon, type IconName, ShoppingCart, ArrowRight } from "@/components/icons";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -90,7 +90,6 @@ export function ProduceDetail({ id, basePath = "/products" }: Props) {
   }, [id]);
 
   useEffect(() => {
-    setRatingsLoading(true);
     getProduceRatings(id).then((res) => {
       setRatings(res.success && Array.isArray(res.data) ? res.data : []);
       setRatingsLoading(false);
@@ -280,7 +279,7 @@ export function ProduceDetail({ id, basePath = "/products" }: Props) {
               { icon: "Clock", label: t("পাওয়া যাবে পর্যন্ত", "Available Until"), value: listing.availableUntil },
             ].map(item => (
               <div key={item.label} className="flex items-start gap-2 bg-slate-50 dark:bg-[#0f0f0f] rounded-xl p-3">
-                <Icon name={item.icon as any} size={15} className="text-slate-400 mt-0.5 shrink-0" />
+                <Icon name={item.icon as IconName} size={15} className="text-slate-400 mt-0.5 shrink-0" />
                 <div>
                   <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wide">{item.label}</p>
                   <p className="text-xs font-semibold text-slate-800 dark:text-[#e0e0e0] mt-0.5">{item.value}</p>
@@ -345,7 +344,7 @@ export function ProduceDetail({ id, basePath = "/products" }: Props) {
               size="lg"
               onClick={handleAddToCart}
               loading={addingToCart}
-              icon={Icon.bind(null, { name: "ShoppingCart" }) as any}
+              icon={ShoppingCart}
             >
               {user ? t("কার্টে যোগ করুন", "Add to Cart") : t("অর্ডার করতে লগইন করুন", "Login to Order")}
             </Button>
@@ -379,7 +378,7 @@ export function ProduceDetail({ id, basePath = "/products" }: Props) {
                 <Button
                   className="mt-3"
                   onClick={requireLogin}
-                  icon={Icon.bind(null, { name: "ArrowRight" }) as any}
+                  icon={ArrowRight}
                 >
                   {t("সাইন ইন", "Sign in")}
                 </Button>

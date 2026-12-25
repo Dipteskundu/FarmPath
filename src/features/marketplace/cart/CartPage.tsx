@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon, ShoppingCart, ArrowRight } from "@/components/icons";
@@ -117,8 +118,17 @@ export function CartPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Items list */}
           <div className="lg:col-span-2 space-y-3">
+            <AnimatePresence initial={false}>
             {items.map((item) => (
-              <div key={item.lineId} className="bg-white dark:bg-[#0a0a0a] rounded-2xl border border-slate-200 dark:border-[#222] p-4 flex gap-4">
+              <motion.div
+                key={item.lineId}
+                layout
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, x: 12, transition: { duration: 0.18 } }}
+                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                className="bg-white dark:bg-[#0a0a0a] rounded-2xl border border-slate-200 dark:border-[#222] p-4 flex gap-4"
+              >
                 <img
                   src={item.imageUrl}
                   alt={tr(item.cropName)}
@@ -178,8 +188,9 @@ export function CartPage() {
                     </div>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             ))}
+            </AnimatePresence>
           </div>
 
           {/* Order summary */}

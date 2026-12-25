@@ -15,6 +15,7 @@ import {
   Lock,
   Mail,
   ArrowRight,
+  Check,
   Sparkles,
   ChevronDown,
 } from "@/components/icons";
@@ -53,6 +54,7 @@ export const AuthScreen: React.FC = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
   const [socialLoading, setSocialLoading] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
 
@@ -62,6 +64,7 @@ export const AuthScreen: React.FC = () => {
 
     try {
       await login(email, password);
+      setSuccess(true);
       showToast("success", t("সফলভাবে লগিন হয়েছে।", "Signed in successfully."));
     } catch (err) {
       const { message } = (err ?? {}) as { message?: string };
@@ -163,23 +166,47 @@ export const AuthScreen: React.FC = () => {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || success}
             className="group relative w-full cursor-pointer overflow-hidden rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/25 transition-all hover:from-emerald-500 hover:to-teal-500 hover:shadow-emerald-500/40 disabled:opacity-60"
           >
             <span
               aria-hidden="true"
               className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 group-hover:translate-x-full"
             />
-            <span className="relative flex items-center justify-center gap-2">
-              {loading ? (
-                <Spinner />
-              ) : (
-                <>
-                  {t("প্রবেশ করুন", "Sign In")}
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                </>
-              )}
-            </span>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={success ? "success" : loading ? "loading" : "idle"}
+                initial={{ opacity: 0, scale: 0.6 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.6 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className="relative flex items-center justify-center gap-2"
+              >
+                {success ? (
+                  <>
+                    {t("সফল হয়েছে", "Success")}
+                    <motion.span
+                      initial={{ scale: 0, rotate: -30 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: "spring", stiffness: 300, damping: 15 }}
+                      className="flex h-5 w-5 items-center justify-center rounded-full bg-white/25"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                    </motion.span>
+                  </>
+                ) : loading ? (
+                  <>
+                    <Spinner />
+                    {t("প্রবেশ হচ্ছে…", "Signing in…")}
+                  </>
+                ) : (
+                  <>
+                    {t("প্রবেশ করুন", "Sign In")}
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </>
+                )}
+              </motion.span>
+            </AnimatePresence>
           </button>
         </motion.form>
 

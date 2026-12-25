@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   PackageOpen,
   Store,
@@ -35,8 +35,17 @@ import { ProduceListing } from "@/types";
 import { fmtBdt } from "@/lib/format";
 import { tr, trPhrase } from "@/lib/localize";
 import { useAuth } from "@/contexts/AuthContext";
+import { useQuery } from "@tanstack/react-query";
 
-/** Category labels the shared dictionary does not cover. */
+async function safeData<T>(p: Promise<{ success: boolean; data: T }>): Promise<T | null> {
+  try {
+    const res = await p;
+    return res.success ? res.data : null;
+  } catch {
+    return null;
+  }
+}
+
 const CATEGORY_LABEL: Record<string, [string, string]> = {
   Tools: ["কৃষি সরঞ্জাম", "Tools"],
   Equipment: ["যন্ত্রপাতি", "Equipment"],
@@ -59,50 +68,44 @@ const EMPTY: SupplierDashboardStats = {
   inventoryValueBdt: 0,
 };
 
-/**
- * Overview for the supplier role (`main` portal).
- *
- * Previously this was structurally identical to `BuyerDashboard` — four bare
- * KPI boxes and four emoji shortcuts — with a JSDoc noting the duplication was
- * deliberate. Both now share the kit, so the file keeps only what is actually
- * supplier-specific: the stats, the listings, and the modal bodies.
- */
+const STATS_KEY = ["supplier", "dashboard", "stats"];
+const PRODUCTS_KEY = ["supplier", "products"];
+const LISTINGS_KEY = ["supplier", "listings"];
+
 export const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
   onNavigate,
 }) => {
   const t = useT();
   const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<SupplierDashboardStats>(EMPTY);
-  const [products, setProducts] = useState<SupplierProduct[]>([]);
-  const [listings, setListings] = useState<ProduceListing[]>([]);
   const [selected, setSelected] = useState<ServiceCardItem | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const { data: statsRes, isLoading: statsLoading } = useQuery({
+    queryKey: STATS_KEY,
+    queryFn: () => getSupplierDashboardStats(),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+  });
 
-    async function load() {
-      try {
-        const [statsRes, productsRes, listingsRes] = await Promise.all([
-          getSupplierDashboardStats().catch(() => null),
-          getSupplierProducts().catch(() => null),
-          getMyProduceListings().catch(() => null),
-        ]);
+  const { data: productsRes } = useQuery({
+    queryKey: PRODUCTS_KEY,
+    queryFn: () => getSupplierProducts(),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+  });
 
-        if (cancelled) return;
-        if (statsRes?.success && statsRes.data) setStats(statsRes.data);
-        if (productsRes?.success) setProducts(productsRes.data);
-        if (listingsRes?.success) setListings(listingsRes.data);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
+  const { data: listingsRes } = useQuery({
+    queryKey: LISTINGS_KEY,
+    queryFn: () => safeData(getMyProduceListings()),
+    staleTime: 2 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+    retry: 1,
+  });
 
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const stats = statsRes?.success && statsRes.data ? statsRes.data : EMPTY;
+  const products = productsRes?.success ? productsRes.data : [];
+  const listings = listingsRes?.success ? listingsRes.data : [];
 
   const activeProducts = products.filter((p) => p.isAvailable);
   const outOfStock = activeProducts.filter((p) => p.stockQuantity <= 0);
@@ -183,7 +186,7 @@ export const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
     },
   ];
 
-  if (loading) {
+  if (statsLoading) {
     return <DashboardSkeleton variant="metrics" />;
   }
 

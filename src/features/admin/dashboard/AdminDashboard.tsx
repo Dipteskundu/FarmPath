@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+"use client";
+
+import React, { useState } from 'react';
 import { tr, trPhrase } from "@/lib/localize";
 import { useLanguage } from "@/contexts/LanguageContext";
 import {
@@ -43,34 +45,14 @@ import { getAdminDashboardSummary, getPendingFarmVerifications } from '@/lib/adm
 import { fmtBdt } from '@/lib/format';
 import { AdminDashboardSummary, FarmVerificationRequest } from '@/types';
 import { AdminModuleKey } from '@/features/layout';
+import { useQuery } from '@tanstack/react-query';
 
 interface AdminDashboardProps {
   onNavigate: (module: AdminModuleKey) => void;
 }
 
-/**
- * A live label/value pair rendered inside the click-for-details dialog.
- *
- * `labelBn`/`labelEn` keep the label bilingual (the table sits outside the
- * component, so it can't call the `useT` hook itself).
- */
 type AdminFact = { labelBn: string; labelEn: string; value: React.ReactNode };
 
-/**
- * The ten executive modules, as data.
- *
- * This was ten near-identical `<button>` blocks (~110 lines) whose only
- * differences were the route key, icon, tile colour and two labels. Keeping it
- * as a table means adding an eleventh module is one row, not fourteen lines,
- * and the markup can't drift between entries.
- *
- * Besides the tile styling (`tile`), each row carries the shared
- * dashboard-kit card fields (`tone`, `descBn`/`descEn`) and a `facts` reader
- * that pulls that module's numbers out of the live admin summary — so the
- * same table drives the matrix tile *and* the dialog opened by clicking it.
- * Module titles are looked up with `tr()` at render time so the dialog header
- * always matches the tile's own translation.
- */
 const COMMAND_MATRIX: Array<{
   key: AdminModuleKey;
   icon: LucideIcon;
@@ -144,10 +126,33 @@ const COMMAND_MATRIX: Array<{
   ] },
 ];
 
+const SUMMARY_KEY = ["admin", "dashboard", "summary"];
+const VERIFICATIONS_KEY = ["admin", "dashboard", "verifications"];
+
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) => {
   useLanguage();
   const { showToast } = useToast();
   const t = useT();
+  const [selectedKey, setSelectedKey] = useState<AdminModuleKey | null>(null);
+
+  const { data: summaryRes, isLoading: summaryLoading, error: summaryError } = useQuery({
+    queryKey: SUMMARY_KEY,
+    queryFn: () => getAdminDashboardSummary(),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+  });
+
+  const { data: verifRes } = useQuery({
+    queryKey: VERIFICATIONS_KEY,
+    queryFn: () => getPendingFarmVerifications(),
+    staleTime: 2 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+
+  const summary = summaryRes?.success ? summaryRes.data : null;
+  const pendingVerifications = verifRes?.success ? verifRes.data : [];
 
   const verifyStatusLabel = (s: string) =>
     s === "verified"
@@ -162,46 +167,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
       : s === "failure"
         ? t("ব্যর্থ", "failure")
         : s;
-  const [loading, setLoading] = useState(true);
-  const [summary, setSummary] = useState<AdminDashboardSummary | null>(null);
-  const [pendingVerifications, setPendingVerifications] = useState<FarmVerificationRequest[]>([]);
-  const [selectedKey, setSelectedKey] = useState<AdminModuleKey | null>(null);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        setLoading(true);
-        const [summaryRes, verifRes] = await Promise.all([
-          getAdminDashboardSummary(),
-          getPendingFarmVerifications(),
-        ]);
-        if (summaryRes.success && verifRes.success) {
-          setSummary(summaryRes.data);
-          setPendingVerifications(verifRes.data);
-        }
-      } catch {
-        showToast('error', tr('Failed to load central admin telemetry'));
-      } finally {
-        setLoading(false);
-      }
-    }
-    load();
-  }, [showToast]);
-
-  if (loading || !summary) {
+  if (summaryLoading) {
     return <DashboardSkeleton variant="metrics" />;
+  }
+
+  if (summaryError || !summary) {
+    return (
+      <div className="p-6 text-center text-rose-600 dark:text-rose-400">
+        {tr('Failed to load central admin telemetry')}
+      </div>
+    );
   }
 
   const { kpis, regionalFarmerDistribution, recentAuditLogs } = summary;
 
-  /**
-   * The matrix row currently open in the dialog, paired with the
-   * `ServiceCardItem` shape `ServiceInfoModal` expects.
-   *
-   * Titles are resolved through `UI_DICT` so the dialog header reads exactly
-   * what the tile reads — the kit's own `(bn, en)` fields can't reach into
-   * the `tr()` dictionary without this lookup.
-   */
   const selected = selectedKey
     ? (() => {
         const row = COMMAND_MATRIX.find((entry) => entry.key === selectedKey);
@@ -462,8 +442,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       log.status === 'success'
                         ? 'bg-emerald-100 text-emerald-800'
                         : log.status === 'failure'
-                        ? 'bg-rose-100 text-rose-800'
-                        : 'bg-amber-100 text-amber-800'
+                          ? 'bg-rose-100 text-rose-800'
+                          : 'bg-amber-100 text-amber-800'
                     }
                   >
                     {logStatusLabel(log.status)}
@@ -496,8 +476,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     log.status === 'success'
                       ? 'bg-emerald-600'
                       : log.status === 'failure'
-                      ? 'bg-rose-600'
-                      : 'bg-amber-600'
+                        ? 'bg-rose-600'
+                        : 'bg-amber-600'
                   }`}
                 />
                 <div>

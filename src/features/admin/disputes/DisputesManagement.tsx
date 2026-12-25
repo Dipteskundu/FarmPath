@@ -1,20 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { tr, trPhrase } from "@/lib/localize";
 import { useLanguage } from "@/contexts/LanguageContext";
 import {
-  Scale,
   Search,
-  Filter,
-  AlertTriangle,
-  CheckCircle2,
-  XCircle,
-  FileText,
-  Clock,
-  ArrowRight,
   Gavel,
-  ShieldAlert,
 } from '@/components/icons';
-import { Card, CardHeader } from '@/components/ui/Card';
+import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -38,11 +29,9 @@ export const DisputesManagement: React.FC = () => {
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [resolving, setResolving] = useState(false);
 
-  useEffect(() => {
-    loadDisputes();
-  }, []);
-
-  const loadDisputes = async () => {
+  // Memoized so the mount effect below can depend on it without re-running
+  // on every render (showToast has a stable identity).
+  const loadDisputes = useCallback(async () => {
     try {
       setLoading(true);
       const res = await getDisputesAdmin();
@@ -54,7 +43,12 @@ export const DisputesManagement: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
+
+  useEffect(() => {
+    const frameId = requestAnimationFrame(() => void loadDisputes());
+    return () => cancelAnimationFrame(frameId);
+  }, [loadDisputes]);
 
   const handleResolve = async (newStatus: DisputeCase['caseStatus']) => {
     if (!selectedCase) return;

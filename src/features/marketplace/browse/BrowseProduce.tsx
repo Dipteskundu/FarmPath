@@ -2,12 +2,14 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NumberedPagination } from "@/components/ui/NumberedPagination";
 import { usePagination } from "@/hooks/usePagination";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { Reveal, staggerContainer, staggerItem, EASE } from "@/components/motion";
 import { ProduceCard } from "./ProduceCard";
 import {
   getProduceListings,
@@ -65,6 +67,13 @@ export function BrowseProduce({ basePath = "/products" }: Props) {
   );
   const gridRef = useRef<HTMLDivElement>(null);
 
+  /**
+   * The grid remounts whenever this key changes (filters, sort, search or
+   * page), which replays the staggered card cascade so every re-query
+   * feels intentional instead of cards silently swapping in place.
+   */
+  const gridQueryKey = `${search}|${category}|${grade}|${String(verifiedOnly)}|${sortBy}|${page}`;
+
   const catLabel = (c: string) => {
     const p = CATEGORY_LABEL[c];
     return p ? (language === "bn" ? p[0] : p[1]) : c;
@@ -112,7 +121,8 @@ export function BrowseProduce({ basePath = "/products" }: Props) {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+      <Reveal y={14}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-[#f0f0f0]">
             {t("পণ্য ব্রাউজ করুন", "Browse Produce")}
@@ -141,6 +151,7 @@ export function BrowseProduce({ basePath = "/products" }: Props) {
           </button>
         </div>
       </div>
+      </Reveal>
 
       {/* Search bar */}
       <div className="relative mb-4">
@@ -154,8 +165,16 @@ export function BrowseProduce({ basePath = "/products" }: Props) {
       </div>
 
       {/* Filter panel */}
-      {showFilters && (
-        <div className="bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-[#222] rounded-xl p-4 mb-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <AnimatePresence initial={false}>
+        {showFilters && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.3, ease: EASE }}
+            className="overflow-hidden"
+          >
+            <div className="bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-[#222] rounded-xl p-4 mb-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
             <label className="block text-[11px] font-medium text-slate-500 dark:text-[#a0a0a0] mb-1">{t("ক্যাটাগরি", "Category")}</label>
             <select
@@ -195,8 +214,10 @@ export function BrowseProduce({ basePath = "/products" }: Props) {
               {t("ফিল্টার মুছুন", "Clear filters")}
             </button>
           </div>
-        </div>
-      )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Category pills */}
       <div className="flex gap-2 overflow-x-auto pb-2 mb-6 [&::-webkit-scrollbar]:hidden">
@@ -236,23 +257,28 @@ export function BrowseProduce({ basePath = "/products" }: Props) {
           action={<Button variant="outline" onClick={() => { setSearch(""); setCategory(""); setGrade(""); setVerifiedOnly(false); }}>{t("ফিল্টার মুছুন", "Clear Filters")}</Button>}
         />
       ) : (
-        <div
+        <motion.div
+          key={gridQueryKey}
           ref={gridRef}
+          variants={staggerContainer}
+          initial="hidden"
+          animate="show"
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 scroll-mt-24"
         >
           {pagedItems.map((listing) => (
-            <ProduceCard
-              key={listing.id}
-              listing={listing}
-              basePath={basePath}
-              onSaveChange={(id, saved) =>
-                setListings((prev) =>
-                  prev.map((l) => (l.id === id ? { ...l, saved } : l))
-                )
-              }
-            />
+            <motion.div key={listing.id} variants={staggerItem}>
+              <ProduceCard
+                listing={listing}
+                basePath={basePath}
+                onSaveChange={(id, saved) =>
+                  setListings((prev) =>
+                    prev.map((l) => (l.id === id ? { ...l, saved } : l))
+                  )
+                }
+              />
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       )}
       <NumberedPagination
         page={page}

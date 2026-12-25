@@ -9,22 +9,6 @@ import {
   ArrowLeft,
   Bell,
   LogOut,
-  LayoutDashboard,
-  Trees,
-  Sparkles,
-  PackageCheck,
-  Store,
-  ShoppingCart,
-  CreditCard,
-  Search,
-  Truck,
-  CheckCircle,
-  FileBarChart,
-  Scale,
-  Phone,
-  Mail,
-  ClipboardList,
-  Calendar,
 } from "@/components/icons";
 import { FarmerNotification } from "@/types";
 import { getFarmerNotifications, markNotificationAsRead } from "@/lib/farmerApi";
@@ -118,7 +102,7 @@ export const AgriPortalShell: React.FC<AgriPortalShellProps> = ({ children }) =>
   const isHomePage = pathname === "/dashboard";
 
   const navGroups = portal ? getNavGroups(portal, roles) : [];
-  const totalModules = navGroups.reduce((n, g) => n + g.items.length, 0);
+  const totalModules = navGroups.reduce((count, group) => count + group.items.length, 0);
 
   const activeTitle = tr(
     navGroups.flatMap((g) => g.items).find((i) => i.key === activeModule)?.label ||
@@ -234,7 +218,7 @@ export const AgriPortalShell: React.FC<AgriPortalShellProps> = ({ children }) =>
           <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 dark:text-[#a0a0a0] hover:bg-slate-100 dark:hover:bg-[#1a1a1a] hover:text-slate-900 dark:hover:text-[#f0f0f0] transition-colors cursor-pointer shrink-0"
+              className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 dark:text-[#a0a0a0] hover:bg-slate-100 dark:hover:bg-[#1a1a1a] hover:text-slate-900 dark:hover:text-[#f0f0f0] transition-colors cursor-pointer shrink-0"
               title={language === "bn" ? "মেনু খুলুন" : "Open menu"}
               aria-label={language === "bn" ? "নেভিগেশন মেনু খুলুন" : "Open navigation menu"}
             >
@@ -247,7 +231,7 @@ export const AgriPortalShell: React.FC<AgriPortalShellProps> = ({ children }) =>
               title={language === "bn" ? "ড্যাশবোর্ড" : "Dashboard"}
             >
               <img src="/logo.png" alt="FarmPath" className="w-8 h-8 rounded-xl object-cover shrink-0" />
-              <span className="hidden sm:inline font-black text-slate-900 dark:text-[#f0f0f0] tracking-tight text-sm sm:text-base">
+              <span className="font-black text-slate-900 dark:text-[#f0f0f0] tracking-tight text-sm sm:text-base">
                 {tr('FarmPath')}
               </span>
             </button>
@@ -342,7 +326,15 @@ export const AgriPortalShell: React.FC<AgriPortalShellProps> = ({ children }) =>
               className="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold text-[11px] hover:ring-2 hover:ring-emerald-400 transition-all cursor-pointer shrink-0"
               title={language === "bn" ? "প্রোফাইল" : "Profile"}
             >
-              {user?.name?.charAt(0)?.toUpperCase() || "U"}
+              {user?.profileImage ? (
+              <img
+                src={user.profileImage}
+                alt={user?.name || ""}
+                className="w-8 h-8 rounded-full object-cover"
+              />
+            ) : (
+              user?.name?.charAt(0)?.toUpperCase() || "U"
+            )}
             </button>
           </div>
         </div>

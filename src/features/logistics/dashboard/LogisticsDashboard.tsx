@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Truck,
   PackageCheck,
@@ -42,6 +42,7 @@ import {
 } from "@/types";
 import { fmtBdt, fmtDate } from "@/lib/format";
 import { trPhrase } from "@/lib/localize";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 interface LogisticsDashboardProps {
   onNavigate: (module: string) => void;
@@ -54,7 +55,6 @@ const EMPTY_STATS: LogisticsDashboardStats = {
   totalEarningsBdt: 0,
 };
 
-/** Shipment status → chip classes (mirrors the inspector's status helper). */
 const deliveryChip = (status: DeliveryAssignment["status"]) => {
   switch (status) {
     case "delivered":
@@ -101,102 +101,123 @@ const fleetChip = (status: FleetVehicle["currentStatus"]) => {
   }
 };
 
-/**
- * Overview for the logistics role (`operations` portal).
- *
- * Until this file existed, logistics saw the same four-emoji stub as the
- * inspector, with no data at all. The KPI row now reads the ready-but-never-
- * called `getLogisticsDashboardStats()`, and the modals pull the underlying
- * delivery/fleet/earning lists so "View Info" shows real consignments.
- */
+const STATS_KEY = ["logistics", "dashboard", "stats"];
+const ACTIVE_DELIVERIES_KEY = ["logistics", "deliveries", "active"];
+const HISTORY_KEY = ["logistics", "deliveries", "history"];
+const FLEET_KEY = ["logistics", "fleet"];
+const EARNINGS_KEY = ["logistics", "earnings"];
+const NOTIFICATIONS_KEY = ["logistics", "notifications"];
+
 export const LogisticsDashboard: React.FC<LogisticsDashboardProps> = ({
   onNavigate,
 }) => {
   const t = useT();
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<LogisticsDashboardStats>(EMPTY_STATS);
-  const [active, setActive] = useState<DeliveryAssignment[]>([]);
-  const [history, setHistory] = useState<DeliveryAssignment[]>([]);
-  const [fleet, setFleet] = useState<FleetVehicle[]>([]);
-  const [earnings, setEarnings] = useState<LogisticsEarning[]>([]);
-  const [notifications, setNotifications] = useState<
-    Array<{ id: string; title: string; message: string; isRead: boolean; timestamp: string }>
-  >([]);
+  const queryClient = useQueryClient();
   const [selected, setSelected] = useState<ServiceCardItem | null>(null);
   const [updatingDeliveryId, setUpdatingDeliveryId] = useState<string | null>(null);
   const [deliveryError, setDeliveryError] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
+  const { data: statsRes, isLoading: statsLoading } = useQuery({
+    queryKey: STATS_KEY,
+    queryFn: () => getLogisticsDashboardStats(),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+  });
 
-    async function load() {
-      try {
-        const [statsRes, activeRes, historyRes, fleetRes, earningsRes, notifRes] =
-          await Promise.all([
-            getLogisticsDashboardStats().catch(() => null),
-            getActiveDeliveries().catch(() => null),
-            getDeliveryHistory().catch(() => null),
-            getFleetVehicles().catch(() => null),
-            getLogisticsEarnings().catch(() => null),
-            getLogisticsNotifications().catch(() => null),
-          ]);
+  const { data: activeRes } = useQuery({
+    queryKey: ACTIVE_DELIVERIES_KEY,
+    queryFn: () => getActiveDeliveries(),
+    staleTime: 30 * 1000,
+    gcTime: 2 * 60 * 1000,
+    retry: 1,
+  });
 
-        if (cancelled) return;
-        if (statsRes?.success) setStats(statsRes.data);
-        if (activeRes?.success) setActive(activeRes.data);
-        else setDeliveryError(
-          activeRes?.message || t("ডেলিভারি লোড করা যায়নি।", "Could not load deliveries.")
-        );
-        if (historyRes?.success) setHistory(historyRes.data);
-        else if (historyRes?.message) setDeliveryError(historyRes.message);
-        if (fleetRes?.success) setFleet(fleetRes.data);
-        if (earningsRes?.success) setEarnings(earningsRes.data);
-        if (notifRes?.success) setNotifications(notifRes.data);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
+  const { data: historyRes } = useQuery({
+    queryKey: HISTORY_KEY,
+    queryFn: () => getDeliveryHistory(),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+  });
 
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { data: fleetRes } = useQuery({
+    queryKey: FLEET_KEY,
+    queryFn: () => getFleetVehicles(),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+  });
+
+  const { data: earningsRes } = useQuery({
+    queryKey: EARNINGS_KEY,
+    queryFn: () => getLogisticsEarnings(),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+  });
+
+  const { data: notificationsRes } = useQuery({
+    queryKey: NOTIFICATIONS_KEY,
+    queryFn: () => getLogisticsNotifications(),
+    staleTime: 1 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+
+  const stats = statsRes?.success ? statsRes.data : EMPTY_STATS;
+  const active = activeRes?.success ? activeRes.data : [];
+  const history = historyRes?.success ? historyRes.data : [];
+  const fleet = fleetRes?.success ? fleetRes.data : [];
+  const earnings = earningsRes?.success ? earningsRes.data : [];
+  const notifications = notificationsRes?.success ? notificationsRes.data : [];
 
   const transit = active.filter(
     (d) => d.status === "in_transit" || d.status === "picked_up" || d.status === "out_for_delivery"
   );
   const availableVehicles = fleet.filter((v) => v.currentStatus === "available");
   const paidEarnings = earnings.filter((e) => e.paymentStatus === "paid");
-
-  const advanceDelivery = async (delivery: DeliveryAssignment) => {
-    const nextStatus = NEXT_DELIVERY_STATUS[delivery.status];
-    if (!nextStatus) return;
-    setUpdatingDeliveryId(delivery.id);
-    setDeliveryError("");
-    try {
-      const response = await updateDeliveryStatus(delivery.id, nextStatus);
-      if (!response.success) {
-        setDeliveryError(response.message || t("স্ট্যাটাস আপডেট হয়নি।", "Status update failed."));
-        return;
-      }
-      setActive((current) =>
-        current.map((item) => (item.id === delivery.id ? response.data : item))
-          .filter((item) => item.status !== "delivered")
-      );
-      if (nextStatus === "delivered") {
-        setHistory((current) => [response.data, ...current]);
-      }
-    } catch (error) {
-      setDeliveryError(error instanceof Error ? error.message : t("স্ট্যাটাস আপডেট হয়নি।", "Status update failed."));
-    } finally {
-      setUpdatingDeliveryId(null);
-    }
-  };
   const pendingPayout = earnings
     .filter((e) => e.paymentStatus === "pending")
     .reduce((sum, e) => sum + e.feeAmountBdt, 0);
   const unread = notifications.filter((n) => !n.isRead);
+
+  const advanceDeliveryMutation = useMutation({
+    mutationFn: ({ id, nextStatus }: { id: string; nextStatus: DeliveryAssignment["status"] }) =>
+      updateDeliveryStatus(id, nextStatus),
+    onSuccess: (response, { id, nextStatus }) => {
+      if (response.success) {
+        queryClient.setQueryData(ACTIVE_DELIVERIES_KEY, (old: any) => {
+          if (!old?.success || !old.data) return old;
+          return {
+            ...old,
+            data: old.data
+              .map((item: DeliveryAssignment) => (item.id === id ? response.data : item))
+              .filter((item: DeliveryAssignment) => item.status !== "delivered"),
+          };
+        });
+        if (nextStatus === "delivered") {
+          queryClient.setQueryData(HISTORY_KEY, (old: any) => {
+            if (!old?.success || !old.data) return old;
+            return { ...old, data: [response.data, ...old.data] };
+          });
+        }
+      }
+    },
+    onError: (error) => {
+      setDeliveryError(error instanceof Error ? error.message : t("স্ট্যাটাস আপডেট হয়নি।", "Status update failed."));
+    },
+  });
+
+  const advanceDelivery = (delivery: DeliveryAssignment) => {
+    const nextStatus = NEXT_DELIVERY_STATUS[delivery.status];
+    if (!nextStatus) return;
+    setUpdatingDeliveryId(delivery.id);
+    setDeliveryError("");
+    advanceDeliveryMutation.mutate({ id: delivery.id, nextStatus }, {
+      onSettled: () => setUpdatingDeliveryId(null),
+    });
+  };
 
   const serviceCards: ServiceCardItem[] = [
     {
@@ -272,7 +293,7 @@ export const LogisticsDashboard: React.FC<LogisticsDashboardProps> = ({
     },
   ];
 
-  if (loading) {
+  if (statsLoading) {
     return <DashboardSkeleton />;
   }
 

@@ -8,7 +8,6 @@ import { setToken, getToken, removeToken } from '@/lib/api';
 import { auth, googleProvider, githubProvider } from '@/lib/firebase';
 import {
   signInWithPopup,
-  onAuthStateChanged,
   signOut as firebaseSignOut,
   type User as FirebaseUser,
 } from 'firebase/auth';
@@ -107,15 +106,6 @@ function getPortalsForRoles(roles?: string[] | string): PortalType[] {
   return portals.size > 0 ? Array.from(portals) : ['main'];
 }
 
-function makeInitials(name: string): string {
-  return name
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
-}
-
 async function syncSocialUser(firebaseUser: FirebaseUser): Promise<{ token: string; user: AuthUser }> {
   return apiSocialAuth({
     firebaseUid: firebaseUser.uid,
@@ -182,8 +172,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       router.push('/');
       return { needsPortalSelection: available.length > 1 };
-    } catch (error) {
-      console.error('Login failed:', error);
+    } catch {
       throw new Error('Invalid credentials. Please try again.');
     }
   }, [router]);
@@ -200,7 +189,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = useCallback(() => {
     try {
-      firebaseSignOut(auth).catch(() => {});
+      if (auth) firebaseSignOut(auth).catch(() => {});
     } catch {}
     setUser(null);
     setSelectedPortal(null);
@@ -226,7 +215,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         router.push('/');
       } catch (err) {
-        console.error('Backend sync failed:', err);
         throw err;
       }
     },
@@ -234,11 +222,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const loginWithGoogle = useCallback(async () => {
+    if (!auth) {
+      throw new Error(
+        'Google sign-in is not configured. Set the NEXT_PUBLIC_FIREBASE_* variables.'
+      );
+    }
     const result = await signInWithPopup(auth, googleProvider);
     await syncAndRedirect(result.user);
   }, [syncAndRedirect]);
 
   const loginWithGitHub = useCallback(async () => {
+    if (!auth) {
+      throw new Error(
+        'GitHub sign-in is not configured. Set the NEXT_PUBLIC_FIREBASE_* variables.'
+      );
+    }
     const result = await signInWithPopup(auth, githubProvider);
     await syncAndRedirect(result.user);
   }, [syncAndRedirect]);

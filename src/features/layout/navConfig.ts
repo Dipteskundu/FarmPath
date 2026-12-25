@@ -37,7 +37,6 @@ import {
   Mail,
   Info,
   AlertTriangle,
-  BarChart3,
 } from '@/components/icons';
 
 export interface NavItem {
@@ -343,9 +342,17 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
 export const FARMER_ROUTE_MAP: Record<string, string> = {
   dashboard: '/dashboard',
   profile: '/dashboard/profile',
+  profile_edit: '/dashboard/profile/edit',
   farms: '/dashboard/farms',
   fields: '/dashboard/fields',
   recommendation: '/dashboard/crops/recommend',
+  /**
+   * The recommended-crop detail page. Carries a `:crop` segment (the
+   * recommendation-card id, which is either a master-crop `_id` or the
+   * AI canonical name) — `RouteGuard` compiles it into a pattern instead
+   * of comparing literally, exactly like `order_detail` below.
+   */
+  crop_detail: '/dashboard/crops/recommend/:crop',
   comparison: '/dashboard/comparison',
   crops: '/dashboard/crops',
   logs: '/dashboard/logs',
@@ -366,6 +373,7 @@ export const FARMER_ROUTE_MAP: Record<string, string> = {
 export const MAIN_ROUTE_MAP: Record<string, string> = {
   dashboard: '/dashboard',
   profile: '/dashboard/profile',
+  profile_edit: '/dashboard/profile/edit',
   notifications: '/dashboard/notifications',
 };
 
@@ -417,6 +425,7 @@ export const OPERATIONS_ROUTE_MAP: Record<string, string> = {
   deliveries: '/dashboard/deliveries',
   fleet: '/dashboard/fleet',
   ops_profile: '/dashboard/profile',
+  ops_profile_edit: '/dashboard/profile/edit',
   ops_notifications: '/dashboard/notifications',
 };
 
@@ -426,6 +435,7 @@ export const INSPECTOR_ROUTE_MAP: Record<string, string> = {
   reports: '/dashboard/reports',
   schedule: '/dashboard/schedule',
   inspector_profile: '/dashboard/profile',
+  inspector_profile_edit: '/dashboard/profile/edit',
   inspector_notifications: '/dashboard/notifications',
 };
 
@@ -436,6 +446,7 @@ export const LOGISTICS_ROUTE_MAP: Record<string, string> = {
   fleet: '/dashboard/fleet',
   logistics_earnings: '/dashboard/earnings',
   logistics_profile: '/dashboard/profile',
+  logistics_profile_edit: '/dashboard/profile/edit',
   logistics_notifications: '/dashboard/notifications',
 };
 
@@ -447,11 +458,14 @@ export const SUPPORT_ROUTE_MAP: Record<string, string> = {
   messages: '/dashboard/messages',
   escalations: '/dashboard/escalations',
   support_profile: '/dashboard/profile',
+  support_profile_edit: '/dashboard/profile/edit',
   support_notifications: '/dashboard/notifications',
 };
 
 export const ADMIN_ROUTE_MAP: Record<string, string> = {
   admin_dashboard: '/dashboard',
+  profile: '/dashboard/profile',
+  profile_edit: '/dashboard/profile/edit',
   user_management: '/dashboard/users',
   marketplace: '/dashboard/marketplace',
   orders: '/dashboard/orders',
@@ -643,11 +657,31 @@ export function getActiveKey(
 ): string {
   const entries = Object.entries(resolveRouteMap(portal, roles));
 
-  const exact = entries.find(([, route]) => !route.includes(':') && route === pathname);
+  // Route-map keys suffixed with `_edit` only exist so `RouteGuard` lets the
+  // URL through (`/dashboard/profile/edit`). They are not sidebar items, so
+  // they never answer as the active module — the parent highlights instead.
+  const exact = entries.find(
+    ([, route]) => !route.includes(':') && route === pathname && !pathname.endsWith('/edit')
+  );
   if (exact) return exact[0];
 
-  const patterned = entries.find(([, route]) => matchesPattern(route, pathname));
+  const patterned = entries.find(
+    ([key, route]) =>
+      // `*_detail` keys (order detail, recommended-crop detail) exist only
+      // so `RouteGuard` lets the URL through — the parent module highlights
+      // instead, via the sub-page fallback below.
+      !key.endsWith('_detail') && matchesPattern(route, pathname)
+  );
   if (patterned) return patterned[0];
+
+  // Sub-pages that live under a mapped route (`/dashboard/profile/edit`
+  // under `profile`) light up their parent's sidebar item rather than
+  // falling through to the Dashboard default.
+  const parent = pathname.substring(0, pathname.lastIndexOf('/'));
+  if (parent && parent !== pathname && parent !== '/dashboard') {
+    const parentKey = getActiveKey(portal, parent, roles);
+    if (parentKey !== 'dashboard') return parentKey;
+  }
 
   return 'dashboard';
 }

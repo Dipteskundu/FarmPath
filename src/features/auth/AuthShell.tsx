@@ -2,9 +2,10 @@
 
 import React from "react";
 import { motion, MotionConfig, type Variants } from "framer-motion";
+import { useRouter } from "next/navigation";
 import { PublicNavbar } from "@/components/public/PublicNavbar";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { Sprout, Coins, ShieldCheck } from "@/components/icons";
+import { Sprout, Coins, ShieldCheck, ArrowLeft } from "@/components/icons";
 
 /**
  * Shared split-screen shell for `/login` and `/register`.
@@ -98,6 +99,10 @@ function BrandPanel({ variant }: { variant: "strip" | "panel" }) {
     return (
       <div className={`relative flex h-36 items-center justify-center overflow-hidden lg:hidden ${gradient}`}>
         <AmbientLayers />
+        {/* Back button pinned to the top-left corner of the page on mobile. */}
+        <div className="absolute left-3 top-3 z-10">
+          <BackButton onBrand />
+        </div>
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
@@ -192,6 +197,42 @@ interface AuthShellProps {
   children: React.ReactNode;
 }
 
+/**
+ * Top-left back button shared by /login and /register. Goes back in browser
+ * history when the visit came from inside the app; falls back to the home
+ * page when the auth page was opened directly (no in-app history).
+ *
+ * `onBrand` restyles it for the dark emerald banner (mobile/tablet).
+ */
+function BackButton({ onBrand = false }: { onBrand?: boolean }) {
+  const router = useRouter();
+  const { language } = useLanguage();
+
+  const handleBack = () => {
+    // Next.js stores a navigation index in history.state; 0 means the
+    // entry is the first of this tab, so `back()` would leave the app.
+    const idx: number | undefined = window.history.state?.idx;
+    if (idx && idx > 0) router.back();
+    else router.push("/");
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleBack}
+      className={`flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold shadow-sm transition-colors ${
+        onBrand
+          ? "border border-white/25 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20"
+          : "border border-[var(--border-default)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400"
+      }`}
+      aria-label={language === "bn" ? "ফিরে যান" : "Go back"}
+    >
+      <ArrowLeft className="h-4 w-4" />
+      {language === "bn" ? "ফিরে যান" : "Back"}
+    </button>
+  );
+}
+
 export function AuthShell({ mode, children }: AuthShellProps) {
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-base)] text-[var(--text-primary)] antialiased selection:bg-emerald-500/20">
@@ -203,8 +244,13 @@ export function AuthShell({ mode, children }: AuthShellProps) {
             initial={{ opacity: 0, x: mode === "register" ? 36 : -36 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            className="flex items-center justify-center bg-[var(--bg-surface-1)] px-4 py-10 sm:px-8 lg:py-14"
+            className="relative flex items-center justify-center bg-[var(--bg-surface-1)] px-4 py-10 sm:px-8 lg:py-14"
           >
+            {/* Desktop: back button at the top-left of the form column
+                (mobile gets it on the brand banner above instead). */}
+            <div className="absolute left-6 top-5 z-10 hidden lg:block">
+              <BackButton />
+            </div>
             <div className="w-full max-w-md">{children}</div>
           </motion.section>
           <BrandPanel variant="panel" />

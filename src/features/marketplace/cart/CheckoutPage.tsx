@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
-import { useAuth } from "@/contexts/AuthContext";
 import { useT } from "@/components/dashboard/useT";
 import { tr } from "@/lib/localize";
 import {
@@ -34,7 +34,6 @@ const PAYMENT_METHODS = [
 export function CheckoutPage() {
   const router = useRouter();
   const { showToast } = useToast();
-  const { user } = useAuth();
   const t = useT();
 
   const pmLabel = (id: string) =>
@@ -65,16 +64,17 @@ export function CheckoutPage() {
   const [verifying, setVerifying] = useState(false);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const success = params.get("success");
-    const sessionId = params.get("session_id");
+    const frameId = requestAnimationFrame(() => {
+      const params = new URLSearchParams(window.location.search);
+      const success = params.get("success");
+      const sessionId = params.get("session_id");
 
     // Returned from Stripe. The `?success=1` query alone proves nothing — the
     // URL is signed by Stripe but still just a string — so the real payment
     // state is read back from the backend before the cart is cleared.
-    if (success === "1" && sessionId) {
-      setVerifying(true);
-      getStripeCheckoutStatus(sessionId)
+      if (success === "1" && sessionId) {
+        setVerifying(true);
+        getStripeCheckoutStatus(sessionId)
         .then((res) => {
           if (res.success && res.data?.confirmed) {
             clearCart();
@@ -88,23 +88,23 @@ export function CheckoutPage() {
         })
         .catch(() => setStripeReturn("verification-error"))
         .finally(() => setVerifying(false));
-      return;
-    }
+        return;
+      }
 
-    if (params.get("cancel") === "1") {
-      // Abandoned before paying: nothing was charged and the cart is untouched.
-      setStripeReturn("cancelled");
-      return;
-    }
+      if (params.get("cancel") === "1") {
+        // Abandoned before paying: nothing was charged and the cart is untouched.
+        setStripeReturn("cancelled");
+        return;
+      }
 
-    const cart = getCart();
-    if (cart.length === 0) {
-      router.push("/dashboard/cart");
-      return;
-    }
-    // Use RAF to defer setState outside of effect
-    const rafId = requestAnimationFrame(() => setItems(cart));
-    return () => cancelAnimationFrame(rafId);
+      const cart = getCart();
+      if (cart.length === 0) {
+        router.push("/dashboard/cart");
+        return;
+      }
+      setItems(cart);
+    });
+    return () => cancelAnimationFrame(frameId);
   }, [router]);
 
   const reVerifyStripe = async () => {
@@ -468,7 +468,13 @@ export function CheckoutPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main form */}
-        <div className="lg:col-span-2">
+        <motion.div
+          key={step}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          className="lg:col-span-2"
+        >
           {step === "details" && (
             <div className="bg-white dark:bg-[#0a0a0a] rounded-2xl border border-slate-200 dark:border-[#222] p-6 space-y-4">
               <h2 className="font-bold text-slate-900 dark:text-[#f0f0f0]">{t("ডেলিভারি তথ্য", "Delivery Details")}</h2>
@@ -592,7 +598,7 @@ export function CheckoutPage() {
               </div>
             </div>
           )}
-        </div>
+        </motion.div>
 
         {/* Summary sidebar */}
         <div className="bg-white dark:bg-[#0a0a0a] rounded-2xl border border-slate-200 dark:border-[#222] p-5 h-fit">

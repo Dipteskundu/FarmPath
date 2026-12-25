@@ -64,6 +64,7 @@ import { FarmerModuleKey } from '@/features/layout';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { tr, trPhrase } from '@/lib/localize';
 import { bnNum, fmtBdt, fmtBdtShort } from '@/lib/format';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 async function safeData<T>(p: Promise<{ success: boolean; data: T }>): Promise<T | null> {
   try {
@@ -78,106 +79,135 @@ interface FarmerDashboardProps {
   onNavigate: (module: FarmerModuleKey) => void;
 }
 
+const CRITICAL_QUERY_KEYS = {
+  summary: ['farmer', 'dashboard', 'summary'],
+  cropBatches: ['farmer', 'cropBatches'],
+  wallet: ['farmer', 'wallet'],
+} as const;
+
+const SECONDARY_QUERY_KEYS = {
+  profitability: ['farmer', 'profitability'],
+  farms: ['farmer', 'farms'],
+  notifications: ['farmer', 'notifications'],
+} as const;
+
+const DEFERRED_QUERY_KEYS = {
+  training: ['farmer', 'training'],
+  harvests: ['farmer', 'harvests'],
+  comparison: ['farmer', 'comparison'],
+  diagnostic: ['farmer', 'diagnostic'],
+  listings: ['farmer', 'listings'],
+} as const;
+
 export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ onNavigate }) => {
   const { showToast } = useToast();
   const { language, t } = useLanguage();
-  const [loading, setLoading] = useState(true);
-  const [summaryData, setSummaryData] = useState<FarmerDashboardSummary | null>(null);
-  const [profile, setProfile] = useState<FarmerProfile | null>(null);
-  const [cropBatches, setCropBatches] = useState<CropBatch[]>([]);
-  const [upcomingTasks, setUpcomingTasks] = useState<CalendarTask[]>([]);
-  const [recentLogs, setRecentLogs] = useState<CropLog[]>([]);
-  const [profit, setProfit] = useState<ProfitabilityMetrics | null>(null);
-  const [trainingCourses, setTrainingCourses] = useState<TrainingCourse[]>([]);
-  const [farmsList, setFarmsList] = useState<Farm[]>([]);
-  const [harvests, setHarvests] = useState<HarvestRecord[]>([]);
-  const [compareProfiles, setCompareProfiles] = useState<CropComparisonProfile[]>([]);
-  const [notifList, setNotifList] = useState<FarmerNotification[]>([]);
-  const [listings, setListings] = useState<ProduceListing[]>([]);
-  const [wallet, setWallet] = useState<WalletSummary | null>(null);
-  const [diagnostic, setDiagnostic] = useState<AiRecommendationDiagnostic | null>(null);
+  const queryClient = useQueryClient();
   const [selectedCard, setSelectedCard] = useState<ServiceCardItem | null>(null);
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        setLoading(true);
-        const [
-          summaryRes,
-          batchesRes,
-          profitData,
-          trainingData,
-          farmsData,
-          harvestData,
-          compareData,
-          notifData,
-          diagData,
-          listingsData,
-          walletData,
-        ] = await Promise.all([
-          getFarmerDashboardSummary(),
-          getCropBatches(),
-          safeData(getProfitabilityMetrics()),
-          safeData(getTrainingCourses()),
-          safeData(getFarms()),
-          safeData(getHarvestRecords()),
-          safeData(getCropComparisonProfiles()),
-          safeData(getFarmerNotifications()),
-          safeData(getAiRecommendationDiagnostic()),
-          safeData(getMyProduceListings()),
-          safeData(getWallet()),
-        ]);
-        if (summaryRes.success && batchesRes.success) {
-          setSummaryData(summaryRes.data);
-          setProfile(summaryRes.data.profile);
-          setUpcomingTasks(summaryRes.data.upcomingTasks);
-          setRecentLogs(summaryRes.data.recentLogs);
-          setCropBatches(batchesRes.data);
-        }
-        setProfit(profitData);
-        setTrainingCourses(trainingData ?? []);
-        setFarmsList(farmsData ?? []);
-        setHarvests(harvestData ?? []);
-        setCompareProfiles(compareData ?? []);
-        setNotifList(notifData ?? []);
-        setDiagnostic(diagData);
-        setListings(listingsData ?? []);
-        setWallet(walletData);
-      } catch {
-        showToast('error', language === 'bn' ? 'ড্যাশবোর্ড তথ্য লোড হতে সমস্যা হয়েছে' : 'Error loading dashboard data');
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadData();
-  }, [showToast]);
+  const { data: summaryData, isLoading: summaryLoading, error: summaryError } = useQuery({
+    queryKey: CRITICAL_QUERY_KEYS.summary,
+    queryFn: () => getFarmerDashboardSummary(),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+  });
 
-  const handleTaskToggle = async (taskId: string) => {
-    try {
-      const res = await toggleCalendarTask(taskId);
-      if (res.success) {
-        setUpcomingTasks((prev) =>
-          prev.map((t) => (t.id === taskId ? { ...t, isCompleted: !t.isCompleted } : t))
-        );
-        showToast('success', language === 'bn' ? 'কাজের স্ট্যাটাস আপডেট হয়েছে' : 'Task status updated');
-      }
-    } catch {
-      showToast('error', language === 'bn' ? 'কাজ আপডেট করা যায়নি' : 'Could not update task');
-    }
-  };
+  const { data: cropBatches, isLoading: batchesLoading } = useQuery({
+    queryKey: CRITICAL_QUERY_KEYS.cropBatches,
+    queryFn: () => getCropBatches(),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+  });
+
+  const { data: wallet, isLoading: walletLoading } = useQuery({
+    queryKey: CRITICAL_QUERY_KEYS.wallet,
+    queryFn: () => safeData(getWallet()),
+    staleTime: 2 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+
+  const { data: profit } = useQuery({
+    queryKey: SECONDARY_QUERY_KEYS.profitability,
+    queryFn: () => safeData(getProfitabilityMetrics()),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+  });
+
+  const { data: farmsList = [] } = useQuery({
+    queryKey: SECONDARY_QUERY_KEYS.farms,
+    queryFn: () => safeData(getFarms()),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+  });
+
+  const { data: notifList = [] } = useQuery({
+    queryKey: SECONDARY_QUERY_KEYS.notifications,
+    queryFn: () => safeData(getFarmerNotifications()),
+    staleTime: 1 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+
+  const { data: trainingCourses = [] } = useQuery({
+    queryKey: DEFERRED_QUERY_KEYS.training,
+    queryFn: () => safeData(getTrainingCourses()),
+    staleTime: 10 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
+    retry: 0,
+  });
+
+  const { data: harvests = [] } = useQuery({
+    queryKey: DEFERRED_QUERY_KEYS.harvests,
+    queryFn: () => safeData(getHarvestRecords()),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 0,
+  });
+
+  const { data: compareProfiles = [] } = useQuery({
+    queryKey: DEFERRED_QUERY_KEYS.comparison,
+    queryFn: () => safeData(getCropComparisonProfiles()),
+    staleTime: 10 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
+    retry: 0,
+  });
+
+  const { data: diagnostic } = useQuery({
+    queryKey: DEFERRED_QUERY_KEYS.diagnostic,
+    queryFn: () => safeData(getAiRecommendationDiagnostic()),
+    staleTime: 10 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
+    retry: 0,
+  });
+
+  const { data: listings = [] } = useQuery({
+    queryKey: DEFERRED_QUERY_KEYS.listings,
+    queryFn: () => safeData(getMyProduceListings()),
+    staleTime: 2 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+    retry: 0,
+  });
+
+  const profile = summaryData?.success ? summaryData.data.profile : null;
+  const upcomingTasks = summaryData?.success ? summaryData.data.upcomingTasks : [];
+  const recentLogs = summaryData?.success ? summaryData.data.recentLogs : [];
+  const weather = summaryData?.success ? summaryData.data.weatherCurrent : null;
 
   const pendingTasksCount = upcomingTasks.filter((t) => !t.isCompleted).length;
-
-  const weather = summaryData?.weatherCurrent ?? null;
   const totalExpensesBdt = profit?.totalExpensesBdt ?? 0;
   const netProfitBdt = profit?.netProfitBdt ?? 0;
   const totalRevenueBdt = profit?.totalRevenueBdt ?? 0;
   const totalHarvestedKg = harvests.reduce((sum, h) => sum + (h.quantityKg || 0), 0);
   const harvestValuationBdt = harvests.reduce((sum, h) => sum + (h.estimatedValuationBdt || 0), 0);
   const avgSellPriceBdt = totalHarvestedKg > 0 ? Math.round(harvestValuationBdt / totalHarvestedKg) : 0;
-  const unreadCount = summaryData?.unreadNotificationsCount ?? 0;
-  const totalFarmsCount = summaryData?.totalFarmsCount ?? 0;
-  const totalFieldsCount = summaryData?.totalFieldsCount ?? 0;
+  const unreadCount = summaryData?.success ? summaryData.data.unreadNotificationsCount : 0;
+  const totalFarmsCount = summaryData?.success ? summaryData.data.totalFarmsCount : 0;
+  const totalFieldsCount = summaryData?.success ? summaryData.data.totalFieldsCount : 0;
   const topMarginCrop =
     profit?.revenueByCrop.find((row) => row.revenue > 0) ?? null;
   const topMarginPercent =
@@ -188,16 +218,10 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ onNavigate }) 
   const featuredCourse = trainingCourses[0] ?? null;
   const primaryFarm = farmsList[0] ?? null;
   const upcomingHarvestBatch =
-    cropBatches.find((b) => /harvest|ready|মোসম|প্রস্তুত/i.test(b.growthStage || '')) ?? null;
+    cropBatches?.success ? cropBatches.data.find((b) => /harvest|ready|মোসম|প্রস্তুত/i.test(b.growthStage || '')) ?? null : null;
   const soilInsight = diagnostic?.soilDeficiencies[0] ?? null;
   const deficientCount = (diagnostic?.soilDeficiencies ?? []).filter((d) => d.status === 'Deficient').length;
 
-  /**
-   * `buildAiDiagnostic` ships the agronomic rationale as one English paragraph
-   * templated with the field/batch counts and crop names, so a whole-string
-   * dict lookup never matches. Rebuild the sentence bangla-side from its
-   * parts; anything else falls back to the dictionary.
-   */
   const rationaleText = (rationale: string): string => {
     const m = rationale.match(
       /^Nutrient status was aggregated from (\d+) registered field\(s\) and combined with the (\d+) active crop batch\(es\) for (.+)\. Recommendations prioritise correcting measured deficiencies before yield-limiting stages, while keeping leaching losses low under the prevailing rainfall\.$/
@@ -213,8 +237,57 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ onNavigate }) 
         )}টি সক্রিয় ফসল ব্যাচের সাথে মিলিয়ে বিশ্লেষণ করা হয়েছে (${crops})। ফলন-সীমাবদ্ধ পর্যায়ের আগেই পরিমাপকৃত ঘাটতি পূরণকে অগ্রাধিকার দেওয়া হয়েছে, পাশাপাশি চলমান বৃষ্টিপাতের আওতায় পুষ্টি উপাদানের ক্ষয় কম রাখা হয়েছে।`
       : rationale;
   };
-  const approvedListings = listings.filter((l) => l.status === 'Approved');
-  const pendingListings = listings.filter((l) => l.status !== 'Approved');
+
+  const approvedListings = listings?.success ? listings.data.filter((l) => l.status === 'Approved') : [];
+  const pendingListings = listings?.success ? listings.data.filter((l) => l.status !== 'Approved') : [];
+
+  const cropsData = cropBatches?.success ? cropBatches.data : [];
+  const batchesLength = cropsData.length;
+
+  const taskToggleMutation = useMutation({
+    mutationFn: toggleCalendarTask,
+    onSuccess: (res, taskId) => {
+      if (res.success) {
+        queryClient.setQueryData<{ success: boolean; data: CalendarTask[] }>(
+          CRITICAL_QUERY_KEYS.summary,
+          (old) => {
+            if (!old?.success || !old.data) return old;
+            return {
+              ...old,
+              data: {
+                ...old.data,
+                upcomingTasks: old.data.upcomingTasks.map((t) =>
+                  t.id === taskId ? { ...t, isCompleted: !t.isCompleted } : t
+                ),
+              },
+            };
+          }
+        );
+        showToast('success', language === 'bn' ? 'কাজের স্ট্যাটাস আপডেট হয়েছে' : 'Task status updated');
+      }
+    },
+    onError: () => {
+      showToast('error', language === 'bn' ? 'কাজ আপডেট করা যায়নি' : 'Could not update task');
+    },
+  });
+
+  const handleTaskToggle = (taskId: string) => {
+    taskToggleMutation.mutate(taskId);
+  };
+
+  const criticalLoading = summaryLoading || batchesLoading || walletLoading;
+
+  if (criticalLoading) {
+    return <DashboardSkeleton />;
+  }
+
+  if (summaryError) {
+    return (
+      <div className="p-6 text-center text-rose-600 dark:text-rose-400">
+        {language === 'bn' ? 'ড্যাশবোর্ড লোড করতে সমস্যা হয়েছে। পৃষ্ঠাটি রিফ্রেশ করুন।' : 'Failed to load dashboard. Please refresh the page.'}
+      </div>
+    );
+  }
 
   // Minimalist cards list - pure icons and crisp labels
   const featureCards: ServiceCardItem[] = [
@@ -224,8 +297,8 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ onNavigate }) 
       icon: Sprout,
       titleBn: 'আমার ফসল',
       titleEn: 'My Crops',
-      badgeBn: `${bnNum(cropBatches.length)}টি সক্রিয়`,
-      badgeEn: `${cropBatches.length} Active`,
+      badgeBn: `${bnNum(batchesLength)}টি সক্রিয়`,
+      badgeEn: `${batchesLength} Active`,
       descBn: 'মাঠে চলমান ফসলের সার্বিক অবস্থা ও বৃদ্ধির তথ্য',
       descEn: 'Overall status, variety, and health of standing crops',
       tone: 'emerald',
@@ -320,8 +393,8 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ onNavigate }) 
       icon: DollarSign,
       titleBn: 'বিক্রয় ও মানি ব্যাগ',
       titleEn: 'Sales & Wallet',
-      badgeBn: wallet ? `ব্যালেন্স ${bnNum(fmtBdt(wallet.available))}` : 'এসক্রোর অপেক্ষায়',
-      badgeEn: wallet ? `Balance ${fmtBdt(wallet.available)}` : 'Awaiting escrow',
+      badgeBn: wallet?.success ? `ব্যালেন্স ${bnNum(fmtBdt(wallet.data.available))}` : 'এসক্রোর অপেক্ষায়',
+      badgeEn: wallet?.success ? `Balance ${fmtBdt(wallet.data.available)}` : 'Awaiting escrow',
       descBn: 'এসক্রো ছাড়ার পর টাকা জমা হয়, উত্তোলনের অনুরোধ করে অ্যাডমিন অনুমোদনের অপেক্ষা করুন',
       descEn: 'Track released escrow, your sales orders, and request a payout',
       tone: 'emerald',
@@ -412,10 +485,6 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ onNavigate }) 
     },
   ];
 
-  if (loading) {
-    return <DashboardSkeleton />;
-  }
-
   return (
     <div className="space-y-6">
       {/* 1. Minimalist Warm Greeting Header */}
@@ -458,7 +527,7 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ onNavigate }) 
         stats={[
           {
             label: t('statActiveCrops'),
-            value: `${cropBatches.length} ${language === 'bn' ? 'টি ফসল' : 'Crops'}`,
+            value: `${batchesLength} ${language === 'bn' ? 'টি ফসল' : 'Crops'}`,
             onClick: () => onNavigate('crops'),
           },
           {
@@ -479,12 +548,12 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ onNavigate }) 
           },
           {
             label: language === 'bn' ? 'বাজারে তালিকাভুক্ত' : 'Listed for Sale',
-            value: `${listings.length} ${language === 'bn' ? 'টি তালিকা' : 'Listings'}`,
+            value: `${listings?.success ? listings.data.length : 0} ${language === 'bn' ? 'টি তালিকা' : 'Listings'}`,
             onClick: () => onNavigate('my_listings'),
           },
           {
             label: language === 'bn' ? 'উত্তোলনযোগ্য' : 'Withdrawable',
-            value: bnNum(fmtBdt(wallet?.available ?? 0)),
+            value: bnNum(fmtBdt(wallet?.success ? wallet.data.available : 0)),
             accent: true,
             onClick: () => onNavigate('sales'),
           },
@@ -518,14 +587,14 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ onNavigate }) 
                 <div className="space-y-3">
                   <div className="p-3 bg-emerald-50/70 dark:bg-emerald-500/10 rounded-xl border border-emerald-100 dark:border-emerald-500/20 flex items-center justify-between">
                     <span className="font-semibold text-emerald-900 dark:text-emerald-300">
-                      {language === 'bn' ? `মোট সক্রিয় ফসল: ${bnNum(cropBatches.length)}টি` : `Total Active Crops: ${cropBatches.length}`}
+                      {language === 'bn' ? `মোট সক্রিয় ফসল: ${bnNum(batchesLength)}টি` : `Total Active Crops: ${batchesLength}`}
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-[10px]">
                       {language === 'bn' ? 'চমৎকার স্বাস্থ্য' : 'Healthy'}
                     </span>
                   </div>
                   <div className="space-y-2">
-                    {cropBatches.slice(0, 4).map((crop) => (
+                    {cropsData.slice(0, 4).map((crop) => (
                       <div key={crop.id} className="p-2.5 rounded-xl border border-slate-100 dark:border-[#222222] flex items-center justify-between bg-slate-50 dark:bg-[#111111]/60">
                         <div>
                           <p className="font-bold text-slate-900 dark:text-[#f0f0f0]">{trPhrase(crop.cropName)} ({trPhrase(crop.variety)})</p>
@@ -705,7 +774,7 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ onNavigate }) 
                 <div className="space-y-3">
                   <div className="p-3 bg-purple-50/80 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/20 rounded-xl text-purple-950 dark:text-purple-200">
                     <span className="text-[11px] font-bold text-purple-800 dark:text-purple-300 uppercase tracking-wide block">
-                      {language === 'bn' ? 'মাটি বিশ্লেষণ ও সার পরামর্শ' : 'Soil Analysis & Fertilizer Advice'}
+                      {language === 'bn' ? 'মাটি বিশ্লেষণ ও সার পরামर्श' : 'Soil Analysis & Fertilizer Advice'}
                     </span>
                     <p className="text-sm font-bold mt-1 text-purple-950 dark:text-purple-200">
                       {diagnostic ? (language === 'bn' ? `${bnNum(diagnostic.recommendedFertilizers.length)}টি সার পরামর্শ ও ${bnNum(diagnostic.soilDeficiencies.length)}টি মাটি পরীক্ষা` : `${diagnostic.recommendedFertilizers.length} fertilizer recommendations from ${diagnostic.soilDeficiencies.length} soil checks`) : (language === 'bn' ? 'বিশ্লেষণ পাওয়া যায়নি' : 'Diagnostic unavailable')}
@@ -886,9 +955,9 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ onNavigate }) 
                       valueClassName="text-amber-700 dark:text-amber-400"
                     />
                   </div>
-                  {listings.length > 0 ? (
+                  {listings?.success && listings.data.length > 0 ? (
                     <div className="space-y-2">
-                      {listings.slice(0, 4).map((l) => (
+                      {listings.data.slice(0, 4).map((l) => (
                         <ModalRow
                           key={l.id}
                           title={`${trPhrase(l.cropName)}${l.variety ? ` · ${trPhrase(l.variety)}` : ''}`}

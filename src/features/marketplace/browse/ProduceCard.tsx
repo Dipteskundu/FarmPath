@@ -69,7 +69,7 @@ export function ProduceCard({ listing, basePath = "/products", onSaveChange }: P
     <div className="relative">
       <Link
         href={`${basePath}/${listing.id}`}
-        className="group block bg-white dark:bg-[#0a0a0a] rounded-2xl border border-slate-200 dark:border-[#222] overflow-hidden hover:border-blue-300 dark:hover:border-blue-500/40 hover:shadow-lg transition-all duration-200"
+        className="group block bg-white dark:bg-[#0a0a0a] rounded-2xl border border-slate-200 dark:border-[#222] overflow-hidden hover:border-blue-300 dark:hover:border-blue-500/40 hover:shadow-lg hover:-translate-y-1 transition-all duration-200"
       >
         <div className="relative h-48 overflow-hidden">
           <img

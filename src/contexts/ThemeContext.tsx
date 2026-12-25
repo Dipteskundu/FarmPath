@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 
 type Theme = 'light' | 'dark';
 
@@ -18,13 +18,14 @@ const ThemeContext = createContext<ThemeContextType>({
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>('light');
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
 
   useEffect(() => {
-    setMounted(true);
     try {
       const saved = localStorage.getItem('agri_theme') as Theme | null;
       if (saved === 'dark' || saved === 'light') {
+        // Restore persisted browser preference after hydration.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setThemeState(saved);
         document.documentElement.classList.toggle('dark', saved === 'dark');
       } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {

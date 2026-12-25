@@ -5,6 +5,7 @@ export interface AuthUser {
   name: string;
   email: string;
   roles: string[];
+  profileImage?: string;
 }
 
 export interface LoginResponse {

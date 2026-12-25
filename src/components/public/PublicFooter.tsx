@@ -4,17 +4,22 @@ import React from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { useT } from "@/components/dashboard/useT";
+import { RevealStagger, RevealItem } from "@/components/motion";
 
 const FOOTER_LINKS = {
   platform: [
     { key: "home", href: "/" },
     { key: "aboutUs", href: "/about" },
-    { key: "cropSuggestion", href: "/farmer/crops/recommend" },
+    // Dashboard route; signed-out visitors are redirected to /login by the
+    // dashboard layout guard.
+    { key: "cropSuggestion", href: "/dashboard/crops/recommend" },
     { key: "login", href: "/login" },
   ],
   resources: [
-    { key: "farmerPortal", href: "/farmer" },
-    { key: "adminPortal", href: "/admin" },
+    // Portals are reached through login; there are no standalone /farmer or
+    // /admin pages.
+    { key: "farmerPortal", href: "/login" },
+    { key: "adminPortal", href: "/login" },
     { key: "documentation", href: "#" },
     { key: "apiReference", href: "#" },
   ],
@@ -45,9 +50,9 @@ export const PublicFooter: React.FC = () => {
     <footer className="border-t border-slate-200/80 bg-white dark:bg-[#0a0a0a] dark:border-[#222222]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Main footer */}
-        <div className="grid grid-cols-1 gap-8 py-12 sm:grid-cols-2 lg:grid-cols-4">
+        <RevealStagger className="grid grid-cols-1 gap-8 py-12 sm:grid-cols-2 lg:grid-cols-4">
           {/* Brand */}
-          <div className="sm:col-span-2 lg:col-span-1">
+          <RevealItem className="sm:col-span-2 lg:col-span-1">
             <Link href="/" className="flex items-center gap-2 mb-4">
               <img src="/logo.png" alt="FarmPath" className="h-8 w-8 rounded-lg object-cover" />
               <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-[#f0f0f0]">
@@ -71,9 +76,10 @@ export const PublicFooter: React.FC = () => {
                 <Icon name="Phone" size={18} />
               </a>
             </div>
-          </div>
+          </RevealItem>
 
           {/* Platform links */}
+          <RevealItem>
           <div>
             <h3 className="text-sm font-semibold text-slate-900 dark:text-[#f0f0f0] mb-3">{t("প্ল্যাটফর্ম", "Platform")}</h3>
             <ul className="space-y-2">
@@ -89,8 +95,10 @@ export const PublicFooter: React.FC = () => {
               ))}
             </ul>
           </div>
+          </RevealItem>
 
           {/* Resources links */}
+          <RevealItem>
           <div>
             <h3 className="text-sm font-semibold text-slate-900 dark:text-[#f0f0f0] mb-3">{t("রিসোর্স", "Resources")}</h3>
             <ul className="space-y-2">
@@ -106,8 +114,10 @@ export const PublicFooter: React.FC = () => {
               ))}
             </ul>
           </div>
+          </RevealItem>
 
           {/* Newsletter */}
+          <RevealItem>
           <div>
             <h3 className="text-sm font-semibold text-slate-900 dark:text-[#f0f0f0] mb-3">{t("আপডেট পান", "Stay Updated")}</h3>
             <p className="text-sm text-slate-500 dark:text-[#a0a0a0] mb-3">
@@ -124,7 +134,8 @@ export const PublicFooter: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+          </RevealItem>
+        </RevealStagger>
 
         {/* Bottom bar */}
         <div className="border-t border-slate-200/80 dark:border-[#222222] py-6 flex flex-col sm:flex-row items-center justify-between gap-4">

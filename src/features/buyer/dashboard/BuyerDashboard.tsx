@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Store,
   ShoppingCart,
@@ -27,6 +27,7 @@ import {
 import { getBuyerDashboardStats } from "@/lib/marketplaceApi";
 import { fmtBdt } from "@/lib/format";
 import { useAuth } from "@/contexts/AuthContext";
+import { useQuery } from "@tanstack/react-query";
 
 interface KPIs {
   activeOrders: number;
@@ -42,14 +43,8 @@ const EMPTY: KPIs = {
   savedListings: 0,
 };
 
-/**
- * Overview for the buyer role (`main` portal).
- *
- * Rebuilt on the dashboard kit: the flat "title + four bare boxes" layout is
- * gone in favour of the farmer/admin hero + KPI + service-grid structure, and
- * the blue accent that used to set it apart from the rest of the app is now
- * the shared emerald.
- */
+const STATS_KEY = ["buyer", "dashboard", "stats"];
+
 export function BuyerDashboard({
   onNavigate,
 }: {
@@ -57,32 +52,24 @@ export function BuyerDashboard({
 }) {
   const t = useT();
   const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<KPIs>(EMPTY);
   const [selected, setSelected] = useState<ServiceCardItem | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    getBuyerDashboardStats()
-      .then((res) => {
-        if (cancelled || !res.success || !res.data) return;
-        setStats({
-          activeOrders: res.data.activeOrders ?? 0,
-          totalSpentBdt: res.data.totalSpentBdt ?? 0,
-          openDemands: res.data.openDemands ?? 0,
-          savedListings: res.data.savedListings ?? 0,
-        });
-      })
-      .catch(() => {
-        // Leave the zeroed KPIs in place rather than spinning forever.
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { data: statsRes, isLoading: statsLoading } = useQuery({
+    queryKey: STATS_KEY,
+    queryFn: () => getBuyerDashboardStats(),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+  });
+
+  const stats = statsRes?.success && statsRes.data
+    ? {
+        activeOrders: statsRes.data.activeOrders ?? 0,
+        totalSpentBdt: statsRes.data.totalSpentBdt ?? 0,
+        openDemands: statsRes.data.openDemands ?? 0,
+        savedListings: statsRes.data.savedListings ?? 0,
+      }
+    : EMPTY;
 
   const avgOrderValue =
     stats.activeOrders > 0
@@ -140,10 +127,6 @@ export function BuyerDashboard({
     },
     {
       id: "saved",
-      // Was `products` — the shelf had nowhere to go, so the card quietly
-      // sent buyers to the whole catalogue and its count was pinned at zero.
-      // Both are fixed by `/dashboard/saved` and the `SavedListing` rows
-      // behind `GET /marketplace/saved`.
       moduleKey: "saved",
       icon: Heart,
       titleBn: "সংরক্ষিত তালিকা",
@@ -168,7 +151,7 @@ export function BuyerDashboard({
     },
   ];
 
-  if (loading) {
+  if (statsLoading) {
     return <DashboardSkeleton variant="metrics" />;
   }
 

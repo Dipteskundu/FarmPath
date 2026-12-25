@@ -80,7 +80,6 @@ export function InputDetail({ id, basePath = "/inputs" }: Props) {
   }, [id]);
 
   useEffect(() => {
-    setRatingsLoading(true);
     getInputRatings(id).then((res) => {
       setRatings(res.success && Array.isArray(res.data) ? res.data : []);
       setRatingsLoading(false);

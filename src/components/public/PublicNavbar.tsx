@@ -3,13 +3,16 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
+import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/icons";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { getCart, onCartCountChange } from "@/lib/marketplaceApi";
 import { useT } from "@/components/dashboard/useT";
+import { EASE } from "@/components/motion";
 
 /**
  * Marketplace entries sit alongside the site's own pages — the two public
@@ -29,8 +32,8 @@ interface PublicNavbarProps {
 
 export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparent = false }) => {
   const pathname = usePathname();
-  const router = useRouter();
   const { user, logout } = useAuth();
+  const { language, setLanguage } = useLanguage();
   const t = useT();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [show, setShow] = useState(false);
@@ -46,9 +49,26 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparent = false 
    */
   const [cartCount, setCartCount] = useState(0);
 
+  /**
+   * Scroll-aware chrome: once the page scrolls past the threshold the bar
+   * picks up a shadow and a solid border, so content clearly slides
+   * underneath it. Listeners are passive; the class flip is pure CSS.
+   */
+  const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    setCartCount(getCart().length);
-    return onCartCountChange(setCartCount);
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const frameId = requestAnimationFrame(() => setCartCount(getCart().length));
+    const unsubscribe = onCartCountChange(setCartCount);
+    return () => {
+      cancelAnimationFrame(frameId);
+      unsubscribe();
+    };
   }, [pathname]);
 
   const openMenu = useCallback(() => {
@@ -123,10 +143,14 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparent = false 
     }[key] ?? key);
 
   return (
-    <header className={`sticky top-0 z-50 w-full backdrop-blur-md ${
+    <header className={`sticky top-0 z-50 w-full backdrop-blur-md transition-[box-shadow,border-color,background-color] duration-300 ${
       transparent
         ? "bg-white/10 border-b border-white/10"
-        : "bg-white/80 border-b border-slate-200/80 dark:bg-[#0a0a0a]/80 dark:border-[#222222]"
+        : `bg-white/80 border-b border-slate-200/80 dark:bg-[#0a0a0a]/80 dark:border-[#222222] ${
+            scrolled && !mobileOpen
+              ? "shadow-[0_4px_16px_-4px_rgba(0,0,0,0.12)] dark:shadow-[0_4px_16px_-4px_rgba(0,0,0,0.6)]"
+              : ""
+          }`
     }`}>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Logo */}
@@ -174,8 +198,9 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparent = false 
           <ThemeToggle />
 
           {user ? (
-            /* Profile Button */
-            <div className="relative" ref={profileRef}>
+            /* Profile Button — desktop/tablet only; on phones the slide-in
+               menu's bottom section covers Profile and Logout. */
+            <div className="relative hidden sm:block" ref={profileRef}>
               <button
                 onClick={() => setProfileOpen(!profileOpen)}
                 className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium transition-all ${
@@ -184,16 +209,32 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparent = false 
                     : "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400"
                 }`}
               >
-                <div className="h-7 w-7 rounded-full bg-white/20 flex items-center justify-center text-xs font-bold">
-                    {user.name?.charAt(0)?.toUpperCase() || "U"}
-                  </div>
+                {user.profileImage ? (
+              <img
+                src={user.profileImage}
+                alt={user.name || ""}
+                className="h-7 w-7 rounded-full object-cover border-2 border-white/20"
+              />
+            ) : (
+              <div className="h-7 w-7 rounded-full bg-white/20 flex items-center justify-center text-xs font-bold">
+                {user.name?.charAt(0)?.toUpperCase() || "U"}
+              </div>
+            )}
                 <span className="hidden sm:inline">{user.name.split(" ")[0]}</span>
                 <Icon name="ChevronRight" size={14} className={`transition-transform ${profileOpen ? "rotate-90" : ""}`} />
               </button>
 
               {/* Profile Dropdown */}
-              {profileOpen && (
-                <div className="absolute right-0 top-full mt-2 w-56 rounded-xl bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-[#222222] shadow-xl py-2 z-50">
+              <AnimatePresence>
+                {profileOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                    transition={{ duration: 0.18, ease: EASE }}
+                    style={{ transformOrigin: "top right" }}
+                    className="absolute right-0 top-full mt-2 w-56 rounded-xl bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-[#222222] shadow-xl py-2 z-50"
+                  >
                   {/* User info header */}
                   <div className="px-4 py-3 border-b border-slate-100 dark:border-[#222222]">
                     <p className="text-sm font-semibold text-slate-900 dark:text-[#f0f0f0]">{user.name}</p>
@@ -226,8 +267,9 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparent = false 
                     <Icon name="LogOut" size={16} />
                     {t("লগআউট", "Logout")}
                   </button>
-                </div>
-              )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           ) : (
             /* Login / Register Buttons */
@@ -284,10 +326,9 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparent = false 
           >
             {/* Panel header */}
             <div className="flex items-center justify-between px-5 h-16 border-b border-slate-100 dark:border-[#222222]">
-              <Link href="/" onClick={closeMenu} className="flex items-center gap-2">
-                <img src="/logo.png" alt="FarmPath" className="h-7 w-7 rounded-lg object-cover" />
-                <span className="text-base font-bold text-slate-900 dark:text-[#f0f0f0]">FarmPath</span>
-              </Link>
+              <div className="flex items-center gap-2">
+                <span className="text-base font-bold text-slate-900 dark:text-[#f0f0f0]">{t("মেনু", "Menu")}</span>
+              </div>
               <button
                 onClick={closeMenu}
                 className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-[#1a1a1a] dark:hover:text-[#a0a0a0] transition-colors"
@@ -365,9 +406,42 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparent = false 
 
               <div className="my-5 h-px bg-slate-100 dark:bg-[#222222]" />
 
-              <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-slate-50 dark:bg-[#111111]">
-                <LanguageSwitcher />
-                <ThemeToggle />
+              {/* Language row — full-width menu row with a large segmented
+                  বাংলা / EN switch. The theme toggle lives in the top navbar,
+                  so it is intentionally not repeated here. */}
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-2.5 dark:bg-[#111111]">
+                <span className="flex items-center gap-3 text-sm font-medium text-slate-600 dark:text-[#a0a0a0]">
+                  <Icon name="Globe" size={18} className="text-emerald-600 dark:text-emerald-400" />
+                  {t("ভাষা", "Language")}
+                </span>
+                <div
+                  className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200 dark:bg-[#0a0a0a] dark:border-[#333333] shadow-2xs"
+                  role="group"
+                  aria-label={t("ভাষা নির্বাচন", "Language selector")}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setLanguage("bn")}
+                    className={`min-w-[4.5rem] px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      language === "bn"
+                        ? "bg-emerald-700 text-white shadow-xs"
+                        : "text-slate-600 dark:text-[#a0a0a0] hover:text-slate-900 dark:hover:text-[#f0f0f0]"
+                    }`}
+                  >
+                    বাংলা
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLanguage("en")}
+                    className={`min-w-[4.5rem] px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      language === "en"
+                        ? "bg-emerald-700 text-white shadow-xs"
+                        : "text-slate-600 dark:text-[#a0a0a0] hover:text-slate-900 dark:hover:text-[#f0f0f0]"
+                    }`}
+                  >
+                    English
+                  </button>
+                </div>
               </div>
             </nav>
 

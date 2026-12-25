@@ -165,6 +165,63 @@ const translations: Record<Language, Record<string, string>> = {
     'saveChanges': 'পরিবর্তন সংরক্ষণ করুন',
     'saved': 'সংরক্ষিত হয়েছে!',
     'yourAddress': 'আপনার ঠিকানা',
+    'profileTitle': 'প্রোফাইল',
+    'basicInfo': 'প্রাথমিক তথ্য',
+    'basicInfoSub': 'প্রোফাইলের প্রাথমিক তথ্য সম্পাদনা করুন',
+    'email': 'ইমেইল',
+    'notSet': 'সেট করা হয়নি',
+    'nameAndContact': 'নাম ও যোগাযোগ',
+    'roleAndStatus': 'ভূমিকা ও অবস্থা',
+    'role': 'ভূমিকা',
+    'accountStatus': 'অ্যাকাউন্ট অবস্থা',
+    'clickToChangePhoto': 'ছবি পরিবর্তন করতে ক্লিক করুন',
+    'editProfile': 'প্রোফাইল সম্পাদনা',
+    'changePassword': 'পাসওয়ার্ড পরিবর্তন',
+    'profileEditComingSoon': 'প্রোফাইল সম্পাদনা শীঘ্রই আসছে',
+    'passwordChangeFromSettings': 'পাসওয়ার্ড পরিবর্তন সেটিংস থেকে করুন',
+    
+    // Profile Hero
+    'profileHeroTitle': 'আমার প্রোফাইল',
+    'profileEditButton': 'প্রোফাইল সম্পাদনা',
+    'profileChangePhoto': 'ছবি পরিবর্তন',
+    
+    // Profile Cards
+    'profileBasicInfo': 'প্রাথমিক তথ্য',
+    'profileAccountDetails': 'অ্যাকাউন্ট বিবরণ',
+    'profileActivityStats': 'কার্যকলাপ সারসংক্ষেপ',
+    'profileExtendedInfo': 'বিস্তারিত প্রোফাইল',
+    
+    // Profile Fields
+    'profileMemberSince': 'সদস্য হয়েছেন',
+    'profileLastLogin': 'সর্বশেষ লগইন',
+    'profileTotalFarms': 'মোট খামার',
+    'profileActiveCrops': 'সক্রিয় ফসল',
+    'profileTotalAcreage': 'মোট জমি',
+    'profileHarvestRecords': 'ফসল সংগ্রহ রেকর্ড',
+    'profileNationalId': 'জাতীয় পরিচয়পত্র',
+    'profileFarmingExperience': 'কৃষি অভিজ্ঞতা',
+    'profileYears': 'বছর',
+    'profileLocation': 'অবস্থান',
+    'profileBankDetails': 'ব্যাংক তথ্য',
+    'profileCertifications': 'সার্টিফিকেশন',
+    'profileVerified': 'যাচাইকৃত',
+    'profileNoPhoto': 'কোনো ছবি আপলোড করা হয়নি',
+    'profileNoData': 'তথ্য উপলব্ধ নেই',
+    
+    // Profile Edit
+    'profileEditTitle': 'প্রোফাইল সম্পাদনা',
+    'profileEditSubtitle': 'আপনার প্রোফাইল তথ্য আপডেট করুন',
+    'profilePhotoUpload': 'প্রোফাইল ছবি',
+    'profilePhotoDragDrop': 'টেনে আনুন বা ক্লিক করে আপলোড করুন',
+    'profilePhotoFormats': 'JPG, PNG বা WebP। সর্বোচ্চ ৫MB',
+    'profilePhotoRemove': 'ছবি সরান',
+    'profilePhotoPreview': 'প্রিভিউ',
+    'profileSaveChanges': 'পরিবর্তন সংরক্ষণ',
+    'profileCancel': 'বাতিল',
+    'profileSaveSuccess': 'প্রোফাইল সফলভাবে আপডেট হয়েছে',
+    'profileSaveError': 'প্রোফাইল আপডেট ব্যর্থ হয়েছে',
+    'profilePhotoUploadSuccess': 'ছবি সফলভাবে আপলোড হয়েছে',
+    'profilePhotoUploadError': 'ছবি আপলোড ব্যর্থ হয়েছে',
   },
   en: {
     // Top Bar & Common
@@ -319,22 +376,81 @@ const translations: Record<Language, Record<string, string>> = {
     'saveChanges': 'Save Changes',
     'saved': 'Saved!',
     'yourAddress': 'Your address',
+    'profileTitle': 'Profile',
+    'basicInfo': 'Basic Information',
+    'basicInfoSub': 'Update basic profile information',
+    'email': 'Email',
+    'notSet': 'Not set',
+    'nameAndContact': 'Name & Contact',
+    'roleAndStatus': 'Role & Status',
+    'role': 'Role',
+    'accountStatus': 'Account Status',
+    'clickToChangePhoto': 'Click to change photo',
+    'editProfile': 'Edit Profile',
+    'changePassword': 'Change Password',
+    'profileEditComingSoon': 'Profile editing coming soon',
+    'passwordChangeFromSettings': 'Password change from settings',
+    
+    // Profile Hero
+    'profileHeroTitle': 'My Profile',
+    'profileEditButton': 'Edit Profile',
+    'profileChangePhoto': 'Change Photo',
+    
+    // Profile Cards
+    'profileBasicInfo': 'Basic Information',
+    'profileAccountDetails': 'Account Details',
+    'profileActivityStats': 'Activity Overview',
+    'profileExtendedInfo': 'Extended Profile',
+    
+    // Profile Fields
+    'profileMemberSince': 'Member Since',
+    'profileLastLogin': 'Last Login',
+    'profileTotalFarms': 'Total Farms',
+    'profileActiveCrops': 'Active Crops',
+    'profileTotalAcreage': 'Total Acreage',
+    'profileHarvestRecords': 'Harvest Records',
+    'profileNationalId': 'National ID',
+    'profileFarmingExperience': 'Farming Experience',
+    'profileYears': 'years',
+    'profileLocation': 'Location',
+    'profileBankDetails': 'Bank Details',
+    'profileCertifications': 'Certifications',
+    'profileVerified': 'Verified',
+    'profileNoPhoto': 'No photo uploaded',
+    'profileNoData': 'No data available',
+    
+    // Profile Edit
+    'profileEditTitle': 'Edit Profile',
+    'profileEditSubtitle': 'Update your profile information',
+    'profilePhotoUpload': 'Profile Photo',
+    'profilePhotoDragDrop': 'Drag and drop or click to upload',
+    'profilePhotoFormats': 'JPG, PNG or WebP. Max 5MB',
+    'profilePhotoRemove': 'Remove Photo',
+    'profilePhotoPreview': 'Preview',
+    'profileSaveChanges': 'Save Changes',
+    'profileCancel': 'Cancel',
+    'profileSaveSuccess': 'Profile updated successfully',
+    'profileSaveError': 'Failed to update profile',
+    'profilePhotoUploadSuccess': 'Photo uploaded successfully',
+    'profilePhotoUploadError': 'Failed to upload photo',
   },
 };
 
 const LanguageContext = createContext<LanguageContextType>({
-  language: 'bn',
+  language: 'en',
   setLanguage: () => {},
   t: (key: string, defaultText?: string) => defaultText || key,
 });
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = useState<Language>('bn');
+  const [language, setLanguageState] = useState<Language>('en');
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem('agri_language');
       if (saved === 'bn' || saved === 'en') {
+        // Restore persisted browser preference after hydration.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setLanguageState(saved);
         setAppLanguage(saved);
       }

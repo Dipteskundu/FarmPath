@@ -8,7 +8,7 @@
 import type { Language } from '@/contexts/LanguageContext';
 import { UI_DICT } from './uiDict';
 
-let activeLang: Language = 'bn';
+let activeLang: Language = 'en';
 
 export function setAppLanguage(lang: Language): void {
   activeLang = lang;

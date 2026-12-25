@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
 import { Icon } from "@/components/icons";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -9,6 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { NumberedPagination } from "@/components/ui/NumberedPagination";
 import { usePagination } from "@/hooks/usePagination";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { Reveal, staggerContainer, staggerItem, EASE } from "@/components/motion";
 import { tr } from "@/lib/localize";
 import { getPublicInputs, type SupplierProduct } from "@/lib/supplierApi";
 import { StarRating } from "../ratings/StarRating";
@@ -64,7 +66,10 @@ export function InputsBrowser({ basePath = "/inputs" }: { basePath?: string }) {
   const [sortBy, setSortBy] = useState<SortKey>("newest");
   const [showFilters, setShowFilters] = useState(false);
 
-  const t = (bn: string, en: string) => (language === "bn" ? bn : en);
+  const t = useCallback(
+    (bn: string, en: string) => (language === "bn" ? bn : en),
+    [language]
+  );
   const categoryLabel = (cat: string) => {
     const pair = CATEGORY_LABEL[cat];
     return pair ? (language === "bn" ? pair[0] : pair[1]) : cat;
@@ -77,10 +82,11 @@ export function InputsBrowser({ basePath = "/inputs" }: { basePath?: string }) {
     if (res.success) setProducts(res.data);
     else setError(res.message || t("ইনপুট লোড করা যায়নি।", "Could not load inputs."));
     setLoading(false);
-  }, []);
+  }, [t]);
 
   useEffect(() => {
-    fetchInputs();
+    const frameId = requestAnimationFrame(() => void fetchInputs());
+    return () => cancelAnimationFrame(frameId);
   }, [fetchInputs]);
 
   const visible = (() => {
@@ -117,10 +123,17 @@ export function InputsBrowser({ basePath = "/inputs" }: { basePath?: string }) {
   );
   const gridRef = useRef<HTMLDivElement>(null);
 
+  /**
+   * The grid remounts whenever this key changes, replaying the card
+   * cascade — same choreography as the produce browser.
+   */
+  const gridQueryKey = `${search}|${category}|${String(inStockOnly)}|${sortBy}|${page}`;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+      <Reveal y={14}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-[#f0f0f0]">
             {t("কৃষি ইনপুট", "Agricultural Inputs")}
@@ -151,6 +164,7 @@ export function InputsBrowser({ basePath = "/inputs" }: { basePath?: string }) {
           </button>
         </div>
       </div>
+      </Reveal>
 
       {/* Search */}
       <div className="relative mb-4">
@@ -164,47 +178,57 @@ export function InputsBrowser({ basePath = "/inputs" }: { basePath?: string }) {
       </div>
 
       {/* Filter panel */}
-      {showFilters && (
-        <div className="bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-[#222] rounded-xl p-4 mb-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-[#a0a0a0] mb-1">
-              {t("ক্যাটাগরি", "Category")}
-            </label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full text-xs px-2 py-1.5 border border-slate-200 dark:border-[#333] rounded-lg bg-white dark:bg-[#111] text-slate-700 dark:text-[#e0e0e0] focus:outline-none"
-            >
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {categoryLabel(c)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-end">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={inStockOnly}
-                onChange={(e) => setInStockOnly(e.target.checked)}
-                className="w-4 h-4 rounded accent-blue-600"
-              />
-              <span className="text-xs font-medium text-slate-700 dark:text-[#e0e0e0]">
-                {t("শুধু স্টকে আছে", "In stock only")}
-              </span>
-            </label>
-          </div>
-          <div className="flex items-end justify-end">
-            <button
-              onClick={clearFilters}
-              className="text-xs text-red-500 hover:text-red-600 font-medium"
-            >
-              {t("ফিল্টার মুছুন", "Clear filters")}
-            </button>
-          </div>
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {showFilters && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.3, ease: EASE }}
+            className="overflow-hidden"
+          >
+            <div className="bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-[#222] rounded-xl p-4 mb-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-[#a0a0a0] mb-1">
+                  {t("ক্যাটাগরি", "Category")}
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full text-xs px-2 py-1.5 border border-slate-200 dark:border-[#333] rounded-lg bg-white dark:bg-[#111] text-slate-700 dark:text-[#e0e0e0] focus:outline-none"
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {categoryLabel(c)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-end">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={inStockOnly}
+                    onChange={(e) => setInStockOnly(e.target.checked)}
+                    className="w-4 h-4 rounded accent-blue-600"
+                  />
+                  <span className="text-xs font-medium text-slate-700 dark:text-[#e0e0e0]">
+                    {t("শুধু স্টকে আছে", "In stock only")}
+                  </span>
+                </label>
+              </div>
+              <div className="flex items-end justify-end">
+                <button
+                  onClick={clearFilters}
+                  className="text-xs text-red-500 hover:text-red-600 font-medium"
+                >
+                  {t("ফিল্টার মুছুন", "Clear filters")}
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Category pills */}
       <div className="flex gap-2 overflow-x-auto pb-2 mb-6 [&::-webkit-scrollbar]:hidden">
@@ -260,15 +284,19 @@ export function InputsBrowser({ basePath = "/inputs" }: { basePath?: string }) {
           }
         />
       ) : (
-        <div
+        <motion.div
+          key={gridQueryKey}
           ref={gridRef}
+          variants={staggerContainer}
+          initial="hidden"
+          animate="show"
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 scroll-mt-24"
         >
           {pagedItems.map((product) => (
+            <motion.div key={product.id} variants={staggerItem}>
             <Link
-              key={product.id}
               href={`${basePath}/${product.id}`}
-              className="group block bg-white dark:bg-[#0a0a0a] rounded-2xl border border-slate-200 dark:border-[#222] overflow-hidden hover:border-blue-300 dark:hover:border-blue-500/40 hover:shadow-lg transition-all duration-200"
+              className="group block bg-white dark:bg-[#0a0a0a] rounded-2xl border border-slate-200 dark:border-[#222] overflow-hidden hover:border-blue-300 dark:hover:border-blue-500/40 hover:shadow-lg hover:-translate-y-1 transition-all duration-200"
             >
               <div className="relative h-48 overflow-hidden">
                 <img
@@ -332,8 +360,9 @@ export function InputsBrowser({ basePath = "/inputs" }: { basePath?: string }) {
                 </div>
               </div>
             </Link>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       )}
       <NumberedPagination
         page={page}

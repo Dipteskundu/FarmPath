@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   ClipboardList,
   Calendar,
@@ -38,6 +38,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { trPhrase } from "@/lib/localize";
 import { bnNum, fmtDateBn } from "@/lib/format";
+import { useQuery } from "@tanstack/react-query";
 
 interface InspectorDashboardProps {
   onNavigate: (module: string) => void;
@@ -50,7 +51,6 @@ const EMPTY_STATS: InspectorDashboardStats = {
   scheduledThisWeek: 0,
 };
 
-/** Status → chip classes, shared by the queue list and the schedule list. */
 const inspectionChip = (status: InspectionRequest["status"]) => {
   switch (status) {
     case "in_progress":
@@ -77,15 +77,11 @@ const scheduleChip = (status: InspectorScheduleEntry["status"]) => {
   }
 };
 
-/**
- * Overview for the quality-inspector role (`operations` portal).
- *
- * The first real implementation — before this file the inspector landed on an
- * inline emoji stub shared with logistics. KPIs come from
- * `getInspectorDashboardStats()`, which derives them from the same
- * `/quality` + `/quality/schedule` endpoints the linked lists read, so the
- * numbers here can never disagree with the pages they route to.
- */
+const STATS_KEY = ["inspector", "dashboard", "stats"];
+const INSPECTIONS_KEY = ["inspector", "inspections"];
+const SCHEDULE_KEY = ["inspector", "schedule"];
+const NOTIFICATIONS_KEY = ["inspector", "notifications"];
+
 export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({
   onNavigate,
 }) => {
@@ -93,43 +89,44 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({
   const { language } = useLanguage();
   const num = (v: string | number) => (language === "bn" ? bnNum(v) : String(v));
   const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<InspectorDashboardStats>(EMPTY_STATS);
-  const [inspections, setInspections] = useState<InspectionRequest[]>([]);
-  const [schedule, setSchedule] = useState<InspectorScheduleEntry[]>([]);
-  const [notifications, setNotifications] = useState<InspectorNotification[]>([]);
   const [selected, setSelected] = useState<ServiceCardItem | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const { data: statsRes, isLoading: statsLoading } = useQuery({
+    queryKey: STATS_KEY,
+    queryFn: () => getInspectorDashboardStats(),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+  });
 
-    async function load() {
-      try {
-        // The stats call re-reads the same two endpoints; failure there must
-        // not take the lists down with it, so each is settled independently.
-        const [statsRes, inspectionsRes, scheduleRes, notificationsRes] =
-          await Promise.all([
-            getInspectorDashboardStats().catch(() => null),
-            getAssignedInspections().catch(() => null),
-            getInspectorSchedule().catch(() => null),
-            getInspectorNotifications().catch(() => null),
-          ]);
+  const { data: inspectionsRes } = useQuery({
+    queryKey: INSPECTIONS_KEY,
+    queryFn: () => getAssignedInspections(),
+    staleTime: 2 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+    retry: 1,
+  });
 
-        if (cancelled) return;
-        if (statsRes?.success && statsRes.data) setStats(statsRes.data);
-        if (inspectionsRes?.success) setInspections(inspectionsRes.data);
-        if (scheduleRes?.success) setSchedule(scheduleRes.data);
-        if (notificationsRes?.success) setNotifications(notificationsRes.data);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
+  const { data: scheduleRes } = useQuery({
+    queryKey: SCHEDULE_KEY,
+    queryFn: () => getInspectorSchedule(),
+    staleTime: 2 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+    retry: 1,
+  });
 
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { data: notificationsRes } = useQuery({
+    queryKey: NOTIFICATIONS_KEY,
+    queryFn: () => getInspectorNotifications(),
+    staleTime: 1 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+
+  const stats = statsRes?.success && statsRes.data ? statsRes.data : EMPTY_STATS;
+  const inspections = inspectionsRes?.success ? inspectionsRes.data : [];
+  const schedule = scheduleRes?.success ? scheduleRes.data : [];
+  const notifications = notificationsRes?.success ? notificationsRes.data : [];
 
   const pendingQueue = inspections.filter((i) => i.status === "assigned");
   const inProgress = inspections.filter((i) => i.status === "in_progress");
@@ -213,7 +210,7 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({
     },
   ];
 
-  if (loading) {
+  if (statsLoading) {
     return <DashboardSkeleton />;
   }
 

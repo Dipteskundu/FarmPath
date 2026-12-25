@@ -65,11 +65,11 @@ export function AuthField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="auth-input peer w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-2)] py-2.5 pl-10 pr-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-all focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          className="auth-input peer w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-2)] py-2.5 pl-10 pr-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-all duration-200 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:shadow-[0_0_1.5rem_-0.4rem_rgba(16,185,129,0.5)]"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] transition-colors peer-focus:text-emerald-500 dark:peer-focus:text-emerald-400"
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] transition-all duration-200 peer-focus:text-emerald-500 peer-focus:scale-110 dark:peer-focus:text-emerald-400"
         >
           {icon}
         </span>
