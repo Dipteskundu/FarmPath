@@ -1,8 +1,8 @@
-# FarmPath Frontend (AgriNova Client)
+# FarmPath 
 
 **Live site:** https://farmpath-bd.vercel.app
 
-Next.js 15 frontend for the AgriNova Smart Agriculture & Farm-to-Market Platform. Farmers list produce and manage fields/harvests; buyers place orders and track deliveries; suppliers list inputs and equipment; admins oversee users, weather alerts, and disputes.
+Next.js 15 frontend for the Farmpath Smart Agriculture & Farm-to-Market Platform. Farmers list produce and manage fields/harvests; buyers place orders and track deliveries; suppliers list inputs and equipment; admins oversee users, weather alerts, and disputes.
 
 ---
 
